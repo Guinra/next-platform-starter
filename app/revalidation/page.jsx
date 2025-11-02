@@ -3,6 +3,8 @@ import { Card } from 'components/card';
 import { Markdown } from 'components/markdown';
 import { SubmitButton } from 'components/submit-button';
 
+export const dynamic = 'force-dynamic';
+
 export const metadata = {
     title: 'On-Demand Revalidation'
 };
@@ -56,24 +58,37 @@ export default async function Page() {
 }
 
 async function RandomWikiArticle() {
-    const randomWiki = await fetch(randomWikiUrl, {
-        next: { revalidate: revalidateTTL, tags: [tagName] }
-    });
+    try {
+        const randomWiki = await fetch(randomWikiUrl, {
+            next: { revalidate: revalidateTTL, tags: [tagName] }
+        });
 
-    const content = await randomWiki.json();
-    let extract = content.extract;
-    if (extract.length > maxExtractLength) {
-        extract = extract.slice(0, extract.slice(0, maxExtractLength).lastIndexOf(' ')) + ' [...]';
+        if (!randomWiki.ok) {
+            throw new Error(`Wikipedia API returned ${randomWiki.status}`);
+        }
+
+        const content = await randomWiki.json();
+        let extract = content.extract;
+        if (extract.length > maxExtractLength) {
+            extract = extract.slice(0, extract.slice(0, maxExtractLength).lastIndexOf(' ')) + ' [...]';
+        }
+
+        return (
+            <Card className="max-w-2xl">
+                <h3 className="text-2xl text-neutral-900">{content.title}</h3>
+                <div className="text-lg font-bold">{content.description}</div>
+                <p className="italic">{extract}</p>
+                <a target="_blank" rel="noopener noreferrer" href={content.content_urls.desktop.page}>
+                    From Wikipedia
+                </a>
+            </Card>
+        );
+    } catch (error) {
+        return (
+            <Card className="max-w-2xl">
+                <h3 className="text-2xl text-neutral-900">Unable to load article</h3>
+                <p className="italic">The Wikipedia API is temporarily unavailable. Please try again later.</p>
+            </Card>
+        );
     }
-
-    return (
-        <Card className="max-w-2xl">
-            <h3 className="text-2xl text-neutral-900">{content.title}</h3>
-            <div className="text-lg font-bold">{content.description}</div>
-            <p className="italic">{extract}</p>
-            <a target="_blank" rel="noopener noreferrer" href={content.content_urls.desktop.page}>
-                From Wikipedia
-            </a>
-        </Card>
-    );
 }
